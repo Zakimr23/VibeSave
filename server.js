@@ -1,0 +1,459 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
+const { execFile, spawn } = require('child_process');
+
+const app = express();
+const PORT = process.env.PORT || 3456;
+const DOWNLOAD_DIR = path.join(__dirname, 'downloads');
+
+if (!fs.existsSync(DOWNLOAD_DIR)) {
+  fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
+}
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+function isHttpUrl(val) {
+  return typeof val === 'string' && /^https?:\/\//i.test(val.trim());
+}
+
+function detectPlatform(url) {
+  const u = (url || '').toLowerCase();
+  if (u.includes('music.youtube.com')) return 'ytmusic';
+  if (u.includes('tiktok.com')) return 'tiktok';
+  if (u.includes('spotify.com')) return 'spotify';
+  if (u.includes('instagram.com')) return 'instagram';
+  if (u.includes('facebook.com') || u.includes('fb.watch')) return 'facebook';
+  if (u.includes('threads.net') || u.includes('threads.com')) return 'threads';
+  if (u.includes('twitter.com') || u.includes('x.com')) return 'x';
+  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+  if (u.includes('soundcloud.com')) return 'soundcloud';
+  if (u.includes('pinterest.') || u.includes('pin.it') || u.includes('pinimg.com')) return 'pinterest';
+  if (u.includes('reddit.com') || u.includes('redd.it')) return 'reddit';
+  if (u.includes('twitch.tv')) return 'twitch';
+  if (u.includes('bilibili.') || u.includes('b23.tv')) return 'bilibili';
+  if (u.includes('capcut.com')) return 'capcut';
+  if (u.includes('snackvideo.') || u.includes('sck.io')) return 'snackvideo';
+  if (u.includes('vimeo.com')) return 'vimeo';
+  return 'other';
+}
+
+function sanitizeFilename(name) {
+  return (name || 'media_download')
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140) || 'media_download';
+}
+
+function isValidPinImage(url) {
+  if (!isHttpUrl(url)) return false;
+  // Filter out Pinterest static UI/gradient/logo assets
+  if (/\/webapp\/|\/static\/|default_profile|favicon|logo/i.test(url)) return false;
+  return true;
+}
+
+function extractPinImageUrl(item) {
+  if (!item) return null;
+  if (isHttpUrl(item)) return isValidPinImage(item) ? item.trim() : null;
+  if (typeof item !== 'object') return null;
+
+  const directCandidates = [
+    item.images_url, item.image_url, item.image,
+    item.img, item.src, item.media_url, item.original_url, item.url
+  ];
+  for (const c of directCandidates) {
+    if (isValidPinImage(c) && !/pinterest\.com\/pin\//i.test(c)) {
+      return c.trim();
+    }
+  }
+
+  if (item.images && typeof item.images === 'object') {
+    for (const key of ['orig', '736x', '564x', '474x', '236x']) {
+      if (isValidPinImage(item.images[key]?.url)) {
+        return item.images[key].url.trim();
+      }
+    }
+  }
+  return null;
+}
+
+async function searchPinterestDirect(query, targetCount = 50, page = 1) {
+  const sourceUrl = `/search/pins/?q=${encodeURIComponent(query)}&rs=typed`;
+  const allItems = [];
+  const seen = new Set();
+  let bookmark = null;
+  const neededTotal = page * targetCount;
+  const maxRequests = Math.min(page * 2 + 2, 10);
+
+  for (let i = 0; i < maxRequests && allItems.length < neededTotal; i++) {
+    const options = { query, scope: 'pins', page_size: 50 };
+    if (bookmark) options.bookmarks = [bookmark];
+    const dataParam = JSON.stringify({ options, context: {} });
+    const apiUrl = `https://www.pinterest.com/resource/BaseSearchResource/get/?source_url=${encodeURIComponent(sourceUrl)}&data=${encodeURIComponent(dataParam)}`;
+
+    const res = await fetch(apiUrl, {
+      headers: {
+        'Accept': 'application/json, text/javascript, */*, q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-Pinterest-AppState': 'active',
+        'X-Pinterest-Source-Url': sourceUrl,
+        'X-Pinterest-PWS-Handler': 'www/search/[scope].js',
+        'Referer': `https://www.pinterest.com${sourceUrl}`,
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36'
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+
+    if (!res.ok) break;
+    const json = await res.json();
+    const resourceResponse = json?.resource_response || {};
+    const results = resourceResponse?.data?.results;
+    if (!Array.isArray(results) || !results.length) break;
+
+    for (const item of results) {
+      const imgUrl = extractPinImageUrl(item);
+      if (imgUrl && !seen.has(imgUrl)) {
+        seen.add(imgUrl);
+        allItems.push({
+          type: 'image',
+          platform: 'Pinterest',
+          title: (item.title || item.grid_title || item.description || `${query} ${allItems.length + 1}`).trim(),
+          author: item.pinner?.username || item.native_creator?.username || 'pinterest',
+          duration: 'Foto HD',
+          url: imgUrl,
+          thumb: imgUrl
+        });
+      }
+    }
+
+    const nextBookmark = resourceResponse?.bookmark || json?.resource?.options?.bookmarks?.[0] || null;
+    if (!nextBookmark || nextBookmark === '-end-' || nextBookmark === bookmark) break;
+    bookmark = nextBookmark;
+  }
+
+  const start = (page - 1) * targetCount;
+  return allItems.slice(start, start + targetCount);
+}
+
+async function searchPinterestPublicApis(query, targetCount = 50, page = 1) {
+  const endpoints = [
+    `https://api.siputzx.my.id/api/s/pinterest?query=${encodeURIComponent(query)}`,
+    `https://api.ryzendesu.vip/api/search/pinterest?query=${encodeURIComponent(query)}`
+  ];
+  const items = [];
+  const seen = new Set();
+
+  for (const ep of endpoints) {
+    try {
+      const res = await fetch(ep, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawItems = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.result) ? json.result : []);
+      for (const item of rawItems) {
+        const u = extractPinImageUrl(item);
+        if (u && !seen.has(u)) {
+          seen.add(u);
+          items.push({
+            type: 'image',
+            platform: 'Pinterest',
+            title: (typeof item === 'object' && (item.title || item.caption || item.grid_title)) || `${query} ${items.length + 1}`,
+            author: 'pinterest',
+            duration: 'Foto HD',
+            url: u,
+            thumb: u
+          });
+        }
+      }
+    } catch {}
+  }
+  const start = (page - 1) * targetCount;
+  return items.slice(start, start + targetCount);
+}
+
+async function searchBingImagesFallback(query, targetCount = 50, page = 1) {
+  const items = [];
+  const seen = new Set();
+  const baseFirst = (page - 1) * targetCount + 1;
+
+  for (const offset of [0, 35]) {
+    if (items.length >= targetCount) break;
+    const first = baseFirst + offset;
+    const url = `https://www.bing.com/images/async?q=${encodeURIComponent(query + ' pinterest')}&first=${first}&count=35`;
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36',
+          'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const matches = [...html.matchAll(/murl&quot;:&quot;(https?:\/\/[^&]+?)&quot;/g)];
+      for (const m of matches) {
+        const imgUrl = m[1].replace(/\\u002f/gi, '/');
+        if (isValidPinImage(imgUrl) && !seen.has(imgUrl)) {
+          seen.add(imgUrl);
+          items.push({
+            type: 'image',
+            platform: 'Pinterest',
+            title: `${query} ${baseFirst + items.length}`,
+            author: 'pinterest',
+            duration: 'Foto HD',
+            url: imgUrl,
+            thumb: imgUrl
+          });
+          if (items.length >= targetCount) break;
+        }
+      }
+    } catch {}
+  }
+  return items;
+}
+
+async function searchPinterest(query, targetCount = 50, page = 1) {
+  const seen = new Set();
+  const collected = [];
+  const addItems = (list) => {
+    for (const it of list) {
+      if (!seen.has(it.url)) {
+        seen.add(it.url);
+        collected.push(it);
+        if (collected.length >= targetCount) break;
+      }
+    }
+  };
+
+  try { addItems(await searchPinterestDirect(query, targetCount, page)); } catch {}
+  if (collected.length < targetCount) {
+    try { addItems(await searchPinterestPublicApis(query, targetCount - collected.length, page)); } catch {}
+  }
+  if (collected.length < targetCount) {
+    try { addItems(await searchBingImagesFallback(query, targetCount - collected.length, page)); } catch {}
+  }
+  return collected;
+}
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, mode: 'web-server' });
+});
+
+app.get('/api/search', async (req, res) => {
+  const { platform = 'youtube', q = '', page = '1' } = req.query;
+  const query = String(q).trim();
+  const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+  if (!query) return res.status(400).json({ error: 'Kata kunci pencarian kosong.' });
+
+  if (platform === 'pinterest') {
+    try {
+      const results = await searchPinterest(query, 50, pageNum);
+      return res.json({ results, page: pageNum, hasMore: results.length > 0 });
+    } catch (err) {
+      return res.status(500).json({ error: 'Gagal mencari foto di Pinterest.' });
+    }
+  }
+
+  const searchQuery = platform === 'spotify' ? `ytsearch6:${query} audio` : `ytsearch6:${query}`;
+  execFile('yt-dlp', ['--dump-single-json', '--flat-playlist', '--no-warnings', searchQuery], { timeout: 25000 }, (err, stdout) => {
+    if (err) return res.status(500).json({ error: 'Gagal mencari media.' });
+    try {
+      const data = JSON.parse(stdout);
+      const entries = (data.entries || []).slice(0, 6).map(e => ({
+        type: platform === 'spotify' ? 'audio' : 'video',
+        platform: platform === 'spotify' ? 'Spotify' : 'YouTube',
+        title: e.title || query,
+        author: e.uploader || e.channel || 'Creator',
+        duration: e.duration_string || (e.duration ? `${Math.floor(e.duration / 60)}:${String(Math.floor(e.duration % 60)).padStart(2, '0')}` : '-'),
+        url: e.url && e.url.startsWith('http') ? e.url : `https://www.youtube.com/watch?v=${e.id}`
+      }));
+      res.json({ results: entries });
+    } catch (e) {
+      res.status(500).json({ error: 'Gagal memproses hasil pencarian.' });
+    }
+  });
+});
+
+app.get('/api/image-proxy', async (req, res) => {
+  const { url } = req.query;
+  if (!isHttpUrl(url)) return res.status(400).send('URL tidak valid.');
+  try {
+    const resp = await fetch(String(url), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/138.0.0.0 Safari/537.36',
+        'Referer': 'https://www.pinterest.com/'
+      },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!resp.ok) return res.status(502).send('Gagal memuat gambar.');
+    const buf = Buffer.from(await resp.arrayBuffer());
+    res.setHeader('Content-Type', resp.headers.get('content-type') || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buf);
+  } catch {
+    res.status(500).send('Gagal memuat gambar.');
+  }
+});
+
+app.get('/api/download-image', async (req, res) => {
+  const { url, filename = 'pinterest_photo', ext = 'jpg' } = req.query;
+  if (!isHttpUrl(url)) return res.status(400).send('URL gambar wajib diisi.');
+  try {
+    const resp = await fetch(String(url), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/138.0.0.0 Safari/537.36',
+        'Referer': 'https://www.pinterest.com/'
+      },
+      signal: AbortSignal.timeout(25000)
+    });
+    if (!resp.ok) return res.status(502).send('Gagal mengunduh gambar.');
+    const buf = Buffer.from(await resp.arrayBuffer());
+    const safeBase = sanitizeFilename(String(filename));
+    const safeExt = ['jpg', 'jpeg', 'png', 'webp'].includes(String(ext).toLowerCase()) ? String(ext).toLowerCase() : 'jpg';
+    res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.${safeExt}"`);
+    res.setHeader('Content-Type', resp.headers.get('content-type') || 'image/jpeg');
+    res.send(buf);
+  } catch {
+    res.status(500).send('Gagal mengunduh gambar.');
+  }
+});
+
+app.post('/api/info', async (req, res) => {
+  const { url } = req.body || {};
+  if (!url) return res.status(400).json({ error: 'URL tidak boleh kosong.' });
+
+  const platform = detectPlatform(url);
+
+  if (platform === 'spotify') {
+    return res.json({
+      platform,
+      title: 'Spotify Track / Playlist',
+      author: 'Spotify',
+      duration: '-',
+      formats: ['mp3-320', 'mp3-192', 'flac', 'm4a']
+    });
+  }
+
+  if (platform === 'pinterest') {
+    try {
+      const apiRes = await fetch(`https://api.siputzx.my.id/api/d/pinterest?url=${encodeURIComponent(url)}`, {
+        signal: AbortSignal.timeout(15000)
+      });
+      const json = await apiRes.json();
+      const d = json?.data || {};
+      const mediaUrl = extractPinImageUrl(d) || d?.video || d?.url || url;
+      const isVideo = /\.mp4/i.test(mediaUrl);
+      return res.json({
+        platform: 'Pinterest',
+        type: isVideo ? 'video' : 'image',
+        title: d?.title || 'Pinterest Media',
+        author: 'pinterest',
+        duration: isVideo ? 'Video' : 'Foto HD',
+        imageUrl: isVideo ? '' : mediaUrl,
+        mediaUrl
+      });
+    } catch {
+      return res.json({
+        platform: 'Pinterest',
+        type: 'image',
+        title: 'Pinterest Media',
+        author: 'pinterest',
+        duration: 'Foto HD',
+        imageUrl: url,
+        mediaUrl: url
+      });
+    }
+  }
+
+  execFile('yt-dlp', ['--dump-single-json', '--no-warnings', '--no-playlist', url], { timeout: 25000 }, (err, stdout, stderr) => {
+    if (err) {
+      return res.status(500).json({ error: 'Gagal mengambil info media. Pastikan yt-dlp terinstal dan link valid.', detail: stderr });
+    }
+    try {
+      const info = JSON.parse(stdout);
+      res.json({
+        platform,
+        title: info.title || 'Untitled Media',
+        author: info.uploader || info.channel || info.creator || 'Creator',
+        duration: info.duration_string || (info.duration ? `${Math.floor(info.duration / 60)}:${String(Math.floor(info.duration % 60)).padStart(2, '0')}` : '-'),
+        thumbnail: info.thumbnail || ''
+      });
+    } catch {
+      res.status(500).json({ error: 'Gagal memproses metadata media.' });
+    }
+  });
+});
+
+app.get('/api/download', (req, res) => {
+  const { url, format = 'mp4-1080', filename = 'media_download' } = req.query;
+  if (!url) return res.status(400).send('URL wajib diisi.');
+
+  const platform = detectPlatform(url);
+  const safeBase = sanitizeFilename(filename);
+  const jobId = Date.now();
+  const jobDir = path.join(DOWNLOAD_DIR, `job_${jobId}`);
+  fs.mkdirSync(jobDir, { recursive: true });
+
+  const isAudio = format.startsWith('mp3') || format === 'm4a' || format === 'flac';
+
+  if (platform === 'spotify') {
+    const audioFmt = format.startsWith('mp3') ? 'mp3' : format;
+    const proc = spawn('spotdl', ['download', url, '--output', path.join(jobDir, `${safeBase}.{output-ext}`), '--format', audioFmt]);
+
+    proc.on('close', (code) => {
+      if (code !== 0) {
+        fs.rmSync(jobDir, { recursive: true, force: true });
+        return res.status(500).send('Gagal mengunduh dari Spotify via spotdl.');
+      }
+      const files = fs.readdirSync(jobDir);
+      if (!files.length) {
+        fs.rmSync(jobDir, { recursive: true, force: true });
+        return res.status(404).send('File hasil unduhan tidak ditemukan.');
+      }
+      const filePath = path.join(jobDir, files[0]);
+      res.download(filePath, files[0], () => {
+        fs.rmSync(jobDir, { recursive: true, force: true });
+      });
+    });
+    return;
+  }
+
+  const outTemplate = path.join(jobDir, `${safeBase}.%(ext)s`);
+  const args = ['--no-warnings', '--no-playlist', '-o', outTemplate];
+
+  if (isAudio) {
+    const audioFmt = format.startsWith('mp3') ? 'mp3' : format;
+    args.push('-x', '--audio-format', audioFmt);
+  } else {
+    const height = format === 'mp4-720' ? '720' : format === 'mp4-480' ? '480' : '1080';
+    args.push('-f', `bestvideo[height<=${height}]+bestaudio/best[height<=${height}]/best`, '--merge-output-format', 'mp4');
+  }
+  args.push(url);
+
+  const proc = spawn('yt-dlp', args);
+  proc.on('close', (code) => {
+    if (code !== 0) {
+      fs.rmSync(jobDir, { recursive: true, force: true });
+      return res.status(500).send('Gagal mengunduh media via yt-dlp.');
+    }
+    const files = fs.readdirSync(jobDir);
+    if (!files.length) {
+      fs.rmSync(jobDir, { recursive: true, force: true });
+      return res.status(404).send('File hasil unduhan tidak ditemukan.');
+    }
+    const filePath = path.join(jobDir, files[0]);
+    res.download(filePath, files[0], () => {
+      fs.rmSync(jobDir, { recursive: true, force: true });
+    });
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`VibeSave Web berjalan di http://localhost:${PORT}`);
+});

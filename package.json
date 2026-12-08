@@ -1,0 +1,13 @@
+{
+  "name": "vibesave",
+  "version": "1.0.0",
+  "description": "Minimalist multi-platform media downloader (TikTok, Spotify, IG, FB, Threads, X) with smart filename formatter and soft pastel themes",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.1"
+  }
+}

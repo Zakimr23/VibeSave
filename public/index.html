@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibeSave — Multi-Platform Media Downloader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #F9FAFB;
+      --bg-card: #FFFFFF;
+      --bg-soft: #F3F4F6;
+      --bg-input: #FFFFFF;
+      --border: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --text-primary: #111827;
+      --text-secondary: #4B5563;
+      --text-muted: #6B7280;
+      --accent: #374151;
+      --accent-hover: #1F2937;
+      --accent-soft: #E5E7EB;
+      --accent-text: #111827;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.07);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    [data-theme="blue"] {
+      --bg-page: #F2F7FF;
+      --bg-card: #FFFFFF;
+      --bg-soft: #E8F1FE;
+      --bg-input: #FFFFFF;
+      --border: #D6E6FC;
+      --border-strong: #B6D2FA;
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+      --accent: #4A89F3;
+      --accent-hover: #3B76DF;
+      --accent-soft: #DCEAFE;
+      --accent-text: #1E40AF;
+    }
+
+    [data-theme="pink"] {
+      --bg-page: #FFF6F8;
+      --bg-card: #FFFFFF;
+      --bg-soft: #FCEAF0;
+      --bg-input: #FFFFFF;
+      --border: #F7D4E0;
+      --border-strong: #F2B5CA;
+      --text-primary: #1F1218;
+      --text-secondary: #5B3B47;
+      --text-muted: #846270;
+      --accent: #E86A98;
+      --accent-hover: #D95384;
+      --accent-soft: #FCE3EC;
+      --accent-text: #9D174D;
+    }
+
+    [data-theme="mint"] {
+      --bg-page: #F3FBF7;
+      --bg-card: #FFFFFF;
+      --bg-soft: #E4F7EE;
+      --bg-input: #FFFFFF;
+      --border: #C9ECD9;
+      --border-strong: #A6DFC1;
+      --text-primary: #0F1F18;
+      --text-secondary: #335243;
+      --text-muted: #5D7D6D;
+      --accent: #2CAE79;
+      --accent-hover: #219767;
+      --accent-soft: #D7F4E6;
+      --accent-text: #065F46;
+    }
+
+    [data-theme="lavender"] {
+      --bg-page: #F7F5FF;
+      --bg-card: #FFFFFF;
+      --bg-soft: #EFEBFD;
+      --bg-input: #FFFFFF;
+      --border: #DFD7FA;
+      --border-strong: #C9BCF7;
+      --text-primary: #171226;
+      --text-secondary: #433A63;
+      --text-muted: #6E658F;
+      --accent: #8B72EE;
+      --accent-hover: #765CE0;
+      --accent-soft: #EAE4FC;
+      --accent-text: #5B21B6;
+    }
+
+    [data-theme="peach"] {
+      --bg-page: #FFF8F3;
+      --bg-card: #FFFFFF;
+      --bg-soft: #FFEDE0;
+      --bg-input: #FFFFFF;
+      --border: #FADAC3;
+      --border-strong: #F5BF98;
+      --text-primary: #24160E;
+      --text-secondary: #5E4232;
+      --text-muted: #876856;
+      --accent: #EE8249;
+      --accent-hover: #DC6E34;
+      --accent-soft: #FFE7D6;
+      --accent-text: #9A3412;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      transition: all 0.25s ease;
+    }
+
+    .brand-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Theme Picker */
+    .theme-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .theme-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .theme-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      position: relative;
+    }
+
+    .theme-swatch:hover {
+      transform: scale(1.1);
+    }
+
+    .theme-swatch.active {
+      border-color: var(--text-primary);
+      transform: scale(1.1);
+    }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--bg-soft);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+      width: 100%;
+    }
+
+    .nav-tab {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    @media (max-width: 440px) {
+      .nav-tab {
+        font-size: 0.74rem;
+        gap: 4px;
+        padding: 8px 4px;
+        white-space: normal;
+        text-align: center;
+        line-height: 1.2;
+      }
+      .nav-tab svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .badge-count {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 16px;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* Platform Pills */
+    .platform-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .platform-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.18s ease;
+    }
+
+    .platform-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .platform-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* URL Input Group */
+    .url-box {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .input-wrap {
+      flex: 1;
+      min-width: 220px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 11px 38px 11px 38px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .text-input.no-left-icon {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      border-radius: 6px;
+    }
+
+    .clear-btn:hover {
+      background: var(--bg-soft);
+      color: var(--text-primary);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-soft {
+      background: var(--bg-soft);
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+
+    .btn-soft:hover {
+      border-color: var(--border-strong);
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Media Preview Card */
+    .preview-box {
+      margin-top: 16px;
+      padding: 16px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .meta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .raw-title-box {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      border: 1px dashed var(--border-strong);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+
+    .raw-label {
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: block;
+      margin-bottom: 2px;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    select.text-input {
+      padding-left: 12px;
+      padding-right: 12px;
+      cursor: pointer;
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-row:last-child {
+      border-bottom: none;
+    }
+
+    .toggle-info-title {
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .toggle-info-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--border-strong);
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Filter Chips */
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--text-secondary);
+    }
+
+    .chip button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      padding: 0;
+    }
+
+    .chip button:hover {
+      color: var(--text-primary);
+    }
+
+    /* Token Pills */
+    .token-btn {
+      padding: 3px 8px;
+      font-size: 0.74rem;
+      font-family: monospace;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* Queue / History */
+    .history-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      margin-bottom: 10px;
+    }
+
+    .history-main {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .history-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .history-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* Banner & Toast */
+    .info-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.78rem;
+      margin-bottom: 16px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text-primary);
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 50;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Search Results & Pinterest Photo Grid */
+    .search-results-box {
+      margin-top: 14px;
+      padding: 14px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .search-results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .search-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .search-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .search-item-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .search-item-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .search-item-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .pin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .pin-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pin-thumb {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      object-fit: cover;
+      display: block;
+      background: var(--bg-soft);
+    }
+
+    .pin-body {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .pin-title {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .pin-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pin-actions .btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 0.72rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 540px) {
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .url-box {
+        flex-direction: column;
+      }
+      .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body data-theme="blue">
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">VibeSave</div>
+          <div class="brand-sub">Multi-Platform Downloader &amp; Smart Renamer</div>
+        </div>
+      </div>
+
+      <div class="theme-bar" role="group" aria-label="Pilih warna tema">
+        <span class="theme-label">Tema:</span>
+        <button type="button" class="theme-swatch" data-set-theme="white" title="Putih Bersih" style="background:#FFFFFF; box-shadow: inset 0 0 0 1px #D1D5DB;"></button>
+        <button type="button" class="theme-swatch active" data-set-theme="blue" title="Biru Muda" style="background:#DBEAFE;"></button>
+        <button type="button" class="theme-swatch" data-set-theme="pink" title="Pink Muda" style="background:#FCE7F3;"></button>
+        <button type="button" class="theme-swatch" data-set-theme="mint" title="Mint Lembut" style="background:#D1FAE5;"></button>
+        <button type="button" class="theme-swatch" data-set-theme="lavender" title="Lavender" style="background:#EDE9FE;"></button>
+        <button type="button" class="theme-swatch" data-set-theme="peach" title="Peach Hangat" style="background:#FFEDD5;"></button>
+      </div>
+    </header>
+
+    <!-- Mode Banner -->
+    <div class="info-banner" id="modeBanner">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0; margin-top:1px;">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="16" x2="12" y2="12"></line>
+        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+      </svg>
+      <div>
+        <strong>Panduan Singkat:</strong> Tempel tautan video atau musik, sesuaikan format judul agar rapi, lalu klik <strong>Unduh Sekarang</strong>.
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist">
+      <button type="button" class="nav-tab active" data-tab="downloader" role="tab">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        Unduh Media
+      </button>
+      <button type="button" class="nav-tab" data-tab="formatter" role="tab">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        Pengaturan Judul
+      </button>
+      <button type="button" class="nav-tab" data-tab="history" role="tab">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        Riwayat <span class="badge-count" id="historyCount">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: DOWNLOADER -->
+    <section id="tab-downloader">
+      <div class="card">
+        <div class="section-title">Tempel Tautan Media</div>
+        <div class="section-desc">Pilih contoh platform di bawah atau tempel link dari TikTok, Spotify, IG, FB, Threads, X, YouTube, YT Music, SoundCloud, Pinterest, Reddit, Twitch, Bilibili, CapCut, SnackVideo, atau Vimeo.</div>
+
+        <div class="platform-list" id="platformPills">
+          <button type="button" class="platform-pill active" data-sample="tiktok">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path></svg>
+            TikTok
+          </button>
+          <button type="button" class="platform-pill" data-sample="spotify">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M8 14.5c2.5-1 5.5-1 8 0"></path><path d="M7 11.5c3.5-1.2 6.5-1.2 10 0"></path><path d="M6.5 8.5c4-1.3 7-1.3 11 0"></path></svg>
+            Spotify
+          </button>
+          <button type="button" class="platform-pill" data-sample="instagram">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+            Instagram
+          </button>
+          <button type="button" class="platform-pill" data-sample="facebook">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
+            Facebook
+          </button>
+          <button type="button" class="platform-pill" data-sample="threads">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"></path></svg>
+            Threads
+          </button>
+          <button type="button" class="platform-pill" data-sample="x">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l16 16"></path><path d="M20 4L4 20"></path></svg>
+            X / Twitter
+          </button>
+          <button type="button" class="platform-pill" data-sample="youtube">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="4"></rect><polygon points="10 9 15 12 10 15 10 9"></polygon></svg>
+            YouTube
+          </button>
+          <button type="button" class="platform-pill" data-sample="ytmusic">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+            YT Music
+          </button>
+          <button type="button" class="platform-pill" data-sample="soundcloud">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 15v-3"></path><path d="M6 16v-5"></path><path d="M9 16V9"></path><path d="M12 16a4 4 0 0 0 8 0 3.5 3.5 0 0 0-3.5-3.5H16A4 4 0 0 0 12 16z"></path></svg>
+            SoundCloud
+          </button>
+          <button type="button" class="platform-pill" data-sample="pinterest">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M9 17l1.5-5.5"></path><path d="M10.5 11.5a3 3 0 1 1 4.5 2c-1 .8-2.5.5-3-.5"></path></svg>
+            Pinterest
+          </button>
+          <button type="button" class="platform-pill" data-sample="reddit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="7"></circle><circle cx="9.5" cy="12.5" r="1"></circle><circle cx="14.5" cy="12.5" r="1"></circle><path d="M12 6l2-3 3 1"></path></svg>
+            Reddit
+          </button>
+          <button type="button" class="platform-pill" data-sample="twitch">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2H3v16h5v4l4-4h5l4-4V2z"></path><line x1="11" y1="11" x2="11" y2="7"></line><line x1="16" y1="11" x2="16" y2="7"></line></svg>
+            Twitch
+          </button>
+          <button type="button" class="platform-pill" data-sample="bilibili">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M8 3l2 3"></path><path d="M16 3l-2 3"></path><line x1="9" y1="11" x2="9" y2="14"></line><line x1="15" y1="11" x2="15" y2="14"></line></svg>
+            Bilibili
+          </button>
+          <button type="button" class="platform-pill" data-sample="capcut">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 10"></path><path d="M4 17L20 7"></path></svg>
+            CapCut
+          </button>
+          <button type="button" class="platform-pill" data-sample="snackvideo">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            SnackVideo
+          </button>
+          <button type="button" class="platform-pill" data-sample="vimeo">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8c2-2 4-2 5 1l3 9c1 2 3 2 5-1 2-3 5-7 5-10 0-2-2-3-4-2"></path></svg>
+            Vimeo
+          </button>
+        </div>
+
+        <div class="url-box">
+          <div class="input-wrap">
+            <span class="input-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+            </span>
+            <input type="url" id="urlInput" class="text-input" placeholder="Tempel tautan atau ketik judul (Spotify / YouTube / Pinterest)..." />
+            <button type="button" id="clearUrlBtn" class="clear-btn" title="Hapus URL" aria-label="Hapus URL">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <button type="button" id="fetchInfoBtn" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            Cari / Ambil Info
+          </button>
+        </div>
+
+        <!-- Search Results (Spotify, YouTube, Pinterest) -->
+        <div class="search-results-box hidden" id="searchResultsBox">
+          <div class="search-results-header" style="flex-wrap:wrap;">
+            <span class="raw-label" id="searchResultsLabel" style="margin-bottom:0;">Hasil Pencarian</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm hidden" id="reloadPinBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                Muat 50 Lainnya
+              </button>
+              <button type="button" class="btn btn-soft btn-sm" id="closeSearchBtn">Tutup</button>
+            </div>
+          </div>
+          <div id="searchResultsContainer"></div>
+          <div id="pinLoadMoreWrap" class="hidden" style="margin-top:12px; display:flex; justify-content:center;">
+            <button type="button" class="btn btn-primary" id="reloadPinBottomBtn" style="width:100%;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              Muat 50 Gambar Lainnya
+            </button>
+          </div>
+        </div>
+
+        <!-- Media Preview & Rename Card -->
+        <div class="preview-box" id="previewBox">
+          <div class="preview-header">
+            <div>
+              <div class="meta-badges">
+                <span class="meta-badge" id="detectedPlatformBadge">TikTok</span>
+                <span class="meta-badge" id="detectedAuthorBadge">@nadia.visuals</span>
+                <span class="meta-badge" id="detectedDurationBadge">00:38</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="quickFormatBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+              Atur Pola Judul
+            </button>
+          </div>
+
+          <div class="raw-title-box">
+            <span class="raw-label">Judul Asli dari Platform (Berantakan)</span>
+            <span id="rawTitleText">Cara bikin kopi susu gula aren enak banget!! #fyp #viral #kopisusu @kopi.id (Official Video) | HD</span>
+          </div>
+
+          <div>
+            <label class="field-label" for="cleanTitleInput">Hasil Judul File Bersih (Bisa Diedit Manual)</label>
+            <input type="text" id="cleanTitleInput" class="text-input no-left-icon" />
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="formatSelect">Format &amp; Kualitas</label>
+              <select id="formatSelect" class="text-input"></select>
+            </div>
+            <div>
+              <label class="field-label" for="extraOptionSelect">Opsi Tambahan</label>
+              <select id="extraOptionSelect" class="text-input">
+                <option value="clean">Tanpa Watermark (Jika Tersedia)</option>
+                <option value="original">Simpan Metadata Original</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" id="downloadBtn" class="btn btn-primary" style="flex: 1;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Unduh Sekarang
+            </button>
+            <button type="button" id="copyCleanNameBtn" class="btn btn-soft">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              Salin Nama File
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PENGATURAN JUDUL -->
+    <section id="tab-formatter" class="hidden">
+      <div class="card">
+        <div class="section-title">Pengaturan Penamaan &amp; Pembersih Judul</div>
+        <div class="section-desc">Atur bagaimana judul media dibersihkan otomatis agar nama file di galeri atau folder musik Anda selalu rapi.</div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="templateSelect">Pola Nama File</label>
+            <select id="templateSelect" class="text-input">
+              <option value="{title}">Judul Saja ({title})</option>
+              <option value="{author} - {title}">Kreator - Judul ({author} - {title})</option>
+              <option value="{platform}_{author}_{title}">Platform_Kreator_Judul</option>
+              <option value="{date}_{title}">Tanggal_Judul ({date}_{title})</option>
+              <option value="custom">Pola Kustom...</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="caseSelect">Kapitalisasi Huruf</label>
+            <select id="caseSelect" class="text-input">
+              <option value="title">Title Case (Setiap Kata Besar)</option>
+              <option value="original">Asli (Sesuai Sumber)</option>
+              <option value="lower">lowercase (huruf kecil semua)</option>
+              <option value="upper">UPPERCASE (HURUF BESAR)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="customPatternWrap" class="hidden" style="margin-top: 12px;">
+          <label class="field-label" for="customPatternInput">Pola Kustom</label>
+          <input type="text" id="customPatternInput" class="text-input no-left-icon" value="{author} - {title}" />
+          <div class="chips-wrap" style="margin-top: 6px;">
+            <button type="button" class="token-btn" data-token="{title}">{title}</button>
+            <button type="button" class="token-btn" data-token="{author}">{author}</button>
+            <button type="button" class="token-btn" data-token="{platform}">{platform}</button>
+            <button type="button" class="token-btn" data-token="{date}">{date}</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top: 12px;">
+          <div>
+            <label class="field-label" for="separatorSelect">Pemisah Spasi</label>
+            <select id="separatorSelect" class="text-input">
+              <option value="space">Spasi Normal ( )</option>
+              <option value="underscore">Garis Bawah (_)</option>
+              <option value="dash">Tanda Strip (-)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="maxLenRange">Batas Panjang Judul: <strong id="maxLenVal">70</strong> karakter</label>
+            <input type="range" id="maxLenRange" min="25" max="140" value="70" style="width: 100%; margin-top: 8px; accent-color: var(--accent);" />
+          </div>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-info-title">Hapus Hashtag (#fyp, #viral, dll)</div>
+              <div class="toggle-info-sub">Membersihkan semua tagar yang sering memenuhi judul TikTok &amp; IG</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="optStripHashtags" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-info-title">Hapus Mention (@username)</div>
+              <div class="toggle-info-sub">Menghapus penyebutan akun dari dalam judul</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="optStripMentions" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-info-title">Hapus Emoji &amp; Karakter Ilegal</div>
+              <div class="toggle-info-sub">Menghapus emoji serta tanda baca seperti | / \ ? * &lt; &gt;</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="optStripEmoji" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-info-title">Hapus Kata Bawaan Spam</div>
+              <div class="toggle-info-sub">Menghapus teks seperti (Official Video), [Lyrics], HD, 4K, Republish</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="optStripSpam" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <label class="field-label" for="customBlockInput">Filter Kata Tambahan (opsional)</label>
+          <div class="url-box">
+            <input type="text" id="customBlockInput" class="text-input no-left-icon" placeholder="Tambah kata yang ingin dihapus otomatis, misal: repost" />
+            <button type="button" id="addBlockWordBtn" class="btn btn-soft">Tambah</button>
+          </div>
+          <div class="chips-wrap" id="blockWordsList"></div>
+        </div>
+
+        <div class="preview-box" style="margin-top: 16px;">
+          <span class="raw-label">Simulasi Hasil Judul</span>
+          <div id="formatterLivePreview" style="font-weight: 600; font-size: 0.9rem; color: var(--text-primary); word-break: break-word;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RIWAYAT & ANTREAN -->
+    <section id="tab-history" class="hidden">
+      <div class="card">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;">
+          <div>
+            <div class="section-title" style="margin-bottom: 0;">Antrean &amp; Riwayat Unduhan</div>
+            <div class="section-desc" style="margin-bottom: 0;">Daftar media yang sudah diproses beserta nama file bersihnya.</div>
+          </div>
+          <button type="button" id="clearHistoryBtn" class="btn btn-soft btn-sm">Bersihkan Riwayat</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+      const API_BASE = window.Capacitor ? 'http://127.0.0.1:3456' : '';
+    (function () {
+      const SAMPLES = {
+        tiktok: {
+          url: 'https://www.tiktok.com/@nadia.visuals/video/7412988312',
+          platform: 'TikTok',
+          author: 'nadia.visuals',
+          duration: '00:38',
+          rawTitle: 'Cara bikin kopi susu gula aren enak banget!! #fyp #viral #kopisusu @kopi.id (Official Video) | HD'
+        },
+        spotify: {
+          url: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+          platform: 'Spotify',
+          author: 'Hindia',
+          duration: '04:12',
+          rawTitle: 'Evaluasi (Official Audio) [Lyrics] - Hindia #musikindonesia'
+        },
+        instagram: {
+          url: 'https://www.instagram.com/reel/C9xLmPqR21/',
+          platform: 'Instagram',
+          author: 'ruang.minimalis',
+          duration: '00:45',
+          rawTitle: 'Dekorasi kamar aesthetic budget pelajar!! #homedecor #minimalist @ruang.minimalis'
+        },
+        facebook: {
+          url: 'https://www.facebook.com/watch/?v=9918273645',
+          platform: 'Facebook',
+          author: 'Info Teknologi',
+          duration: '02:15',
+          rawTitle: 'Tips merawat baterai HP agar awet bertahun-tahun | Republish 4K'
+        },
+        threads: {
+          url: 'https://www.threads.net/@desain.harian/post/D1k9Lm2',
+          platform: 'Threads',
+          author: 'desain.harian',
+          duration: '00:24',
+          rawTitle: 'Palet warna pastel terbaik untuk UI modern #uidesign @desain.harian'
+        },
+        x: {
+          url: 'https://x.com/infokoding/status/18492019283',
+          platform: 'X',
+          author: 'infokoding',
+          duration: '01:05',
+          rawTitle: 'Shortcut VS Code yang wajib kamu tahu biar kerja makin cepat!! #coding #tips'
+        },
+        youtube: {
+          url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          platform: 'YouTube',
+          author: 'Lofi Studio',
+          duration: '03:40',
+          rawTitle: 'Lofi Beats to Study and Relax (Official Video) [4K] #lofi #chill'
+        },
+        ytmusic: {
+          url: 'https://music.youtube.com/watch?v=5qap5aO4i9A',
+          platform: 'YT Music',
+          author: 'Tulus',
+          duration: '03:54',
+          rawTitle: 'Hati-Hati di Jalan (Official Audio) [Lyrics] #tulus #musik'
+        },
+        soundcloud: {
+          url: 'https://soundcloud.com/indie-beats/sunset-drive',
+          platform: 'SoundCloud',
+          author: 'Indie Beats',
+          duration: '02:58',
+          rawTitle: 'Sunset Drive Chillwave Mix [Free Download] #synthwave #chill'
+        },
+        pinterest: {
+          url: 'https://www.pinterest.com/pin/92837465102/',
+          platform: 'Pinterest',
+          author: 'aesthetic.studio',
+          duration: '00:18',
+          rawTitle: 'Ide Setup Meja Kerja Minimalis Putih!! #desksetup #minimalist'
+        },
+        reddit: {
+          url: 'https://www.reddit.com/r/MechanicalKeyboards/comments/1a2b3c/',
+          platform: 'Reddit',
+          author: 'u/keeb_builder',
+          duration: '00:32',
+          rawTitle: 'Custom Creamy Sound Test 65% Keyboard!! [4K] #mechanicalkeyboard'
+        },
+        twitch: {
+          url: 'https://clips.twitch.tv/AgileStormyClipExample',
+          platform: 'Twitch',
+          author: 'pro_streamer',
+          duration: '00:49',
+          rawTitle: 'Clutch Moment Turnamen Malam Ini!! #gaming #highlight'
+        },
+        bilibili: {
+          url: 'https://www.bilibili.com/video/BV1xx411c7mD',
+          platform: 'Bilibili',
+          author: 'AnimeMotion',
+          duration: '01:30',
+          rawTitle: 'AMV Cinematic Edit 60FPS [4K] #anime #amv'
+        },
+        capcut: {
+          url: 'https://www.capcut.com/template-detail/73829102938',
+          platform: 'CapCut',
+          author: 'template.id',
+          duration: '00:15',
+          rawTitle: 'Template Jedag Jedug Smooth Transition #capcut #fyp'
+        },
+        snackvideo: {
+          url: 'https://www.snackvideo.com/@kuliner/video/5201928374',
+          platform: 'SnackVideo',
+          author: 'kuliner.nusantara',
+          duration: '00:42',
+          rawTitle: 'Resep Mie Goreng Tek-Tek Abang-Abang!! #kuliner #masak'
+        },
+        vimeo: {
+          url: 'https://vimeo.com/76979871',
+          platform: 'Vimeo',
+          author: 'Visual Film',
+          duration: '02:45',
+          rawTitle: 'Short Film Documentary — Nature in Motion (4K) #cinematography'
+        }
+      };
+
+      const FORMAT_OPTIONS = {
+        video: [
+          { value: 'mp4-1080', label: 'MP4 Video — 1080p (Full HD)', ext: 'mp4' },
+          { value: 'mp4-720', label: 'MP4 Video — 720p (HD)', ext: 'mp4' },
+          { value: 'mp4-480', label: 'MP4 Video — 480p (Hemat Kuota)', ext: 'mp4' },
+          { value: 'mp3-320', label: 'MP3 Audio — 320kbps', ext: 'mp3' },
+          { value: 'm4a', label: 'M4A Audio — AAC', ext: 'm4a' }
+        ],
+        spotify: [
+          { value: 'mp3-320', label: 'MP3 Musik — 320kbps (Terbaik)', ext: 'mp3' },
+          { value: 'mp3-192', label: 'MP3 Musik — 192kbps (Standar)', ext: 'mp3' },
+          { value: 'flac', label: 'FLAC — Lossless Audio', ext: 'flac' },
+          { value: 'm4a', label: 'M4A — AAC Audio', ext: 'm4a' }
+        ],
+        image: [
+          { value: 'jpg-orig', label: 'JPG Foto — Resolusi Asli (HD)', ext: 'jpg' },
+          { value: 'png-orig', label: 'PNG Foto — Kualitas Penuh', ext: 'png' }
+        ]
+      };
+
+      const DEFAULT_SETTINGS = {
+        theme: 'blue',
+        template: '{author} - {title}',
+        customPattern: '{author} - {title}',
+        letterCase: 'title',
+        separator: 'space',
+        maxLength: 70,
+        stripHashtags: true,
+        stripMentions: true,
+        stripEmoji: true,
+        stripSpam: true,
+        blockWords: ['repost', 'hd', '4k']
+      };
+
+      let settings = loadStorage('vibesave_settings', DEFAULT_SETTINGS);
+      let history = loadStorage('vibesave_history', []);
+      let currentMedia = { ...SAMPLES.tiktok };
+
+      function loadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? { ...fallback, ...JSON.parse(raw) } : (Array.isArray(fallback) ? [...fallback] : { ...fallback });
+        } catch (e) {
+          return Array.isArray(fallback) ? [...fallback] : { ...fallback };
+        }
+      }
+
+      function saveStorage(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) { /* ignore storage quota errors */ }
+      }
+
+      // Elements
+      const urlInput = document.getElementById('urlInput');
+      const clearUrlBtn = document.getElementById('clearUrlBtn');
+      const fetchInfoBtn = document.getElementById('fetchInfoBtn');
+      const detectedPlatformBadge = document.getElementById('detectedPlatformBadge');
+      const detectedAuthorBadge = document.getElementById('detectedAuthorBadge');
+      const detectedDurationBadge = document.getElementById('detectedDurationBadge');
+      const rawTitleText = document.getElementById('rawTitleText');
+      const cleanTitleInput = document.getElementById('cleanTitleInput');
+      const formatSelect = document.getElementById('formatSelect');
+      const extraOptionSelect = document.getElementById('extraOptionSelect');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const copyCleanNameBtn = document.getElementById('copyCleanNameBtn');
+      const quickFormatBtn = document.getElementById('quickFormatBtn');
+      const historyCount = document.getElementById('historyCount');
+      const historyList = document.getElementById('historyList');
+      const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+      // Formatter elements
+      const templateSelect = document.getElementById('templateSelect');
+      const customPatternWrap = document.getElementById('customPatternWrap');
+      const customPatternInput = document.getElementById('customPatternInput');
+      const caseSelect = document.getElementById('caseSelect');
+      const separatorSelect = document.getElementById('separatorSelect');
+      const maxLenRange = document.getElementById('maxLenRange');
+      const maxLenVal = document.getElementById('maxLenVal');
+      const optStripHashtags = document.getElementById('optStripHashtags');
+      const optStripMentions = document.getElementById('optStripMentions');
+      const optStripEmoji = document.getElementById('optStripEmoji');
+      const optStripSpam = document.getElementById('optStripSpam');
+      const customBlockInput = document.getElementById('customBlockInput');
+      const addBlockWordBtn = document.getElementById('addBlockWordBtn');
+      const blockWordsList = document.getElementById('blockWordsList');
+      const formatterLivePreview = document.getElementById('formatterLivePreview');
+      const toastEl = document.getElementById('toast');
+
+      const searchResultsBox = document.getElementById('searchResultsBox');
+      const searchResultsLabel = document.getElementById('searchResultsLabel');
+      const searchResultsContainer = document.getElementById('searchResultsContainer');
+      const closeSearchBtn = document.getElementById('closeSearchBtn');
+      const reloadPinBtn = document.getElementById('reloadPinBtn');
+      const pinLoadMoreWrap = document.getElementById('pinLoadMoreWrap');
+      const reloadPinBottomBtn = document.getElementById('reloadPinBottomBtn');
+      let pinState = { query: '', page: 1 };
+
+      closeSearchBtn.addEventListener('click', () => {
+        searchResultsBox.classList.add('hidden');
+      });
+
+      async function loadPinterestPage(query, page) {
+        reloadPinBtn.disabled = true;
+        reloadPinBottomBtn.disabled = true;
+        showToast(`Memuat 50 gambar (Halaman ${page})...`);
+        try {
+          const res = await fetch(`${API_BASE}/api/search?platform=pinterest&q=${encodeURIComponent(query)}&page=${page}`);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Gagal memuat gambar');
+          pinState = { query, page };
+          renderSearchResults('pinterest', query, data.results || [], page);
+          searchResultsBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) {
+          showToast(err.message || 'Gagal memuat gambar');
+        } finally {
+          reloadPinBtn.disabled = false;
+          reloadPinBottomBtn.disabled = false;
+        }
+      }
+
+      reloadPinBtn.addEventListener('click', () => {
+        if (pinState.query) loadPinterestPage(pinState.query, pinState.page + 1);
+      });
+      reloadPinBottomBtn.addEventListener('click', () => {
+        if (pinState.query) loadPinterestPage(pinState.query, pinState.page + 1);
+      });
+
+      function makePinSvgThumb(title, idx) {
+        const palettes = [
+          ['#E0F2FE', '#BAE6FD', '#38BDF8', '#0369A1'],
+          ['#FCE7F3', '#FBCFE8', '#F472B6', '#9D174D'],
+          ['#DCFCE7', '#BBF7D0', '#34D399', '#065F46'],
+          ['#EDE9FE', '#DDD6FE', '#A78BFA', '#5B21B6'],
+          ['#FFEDD5', '#FED7AA', '#FB923C', '#9A3412'],
+          ['#F1F5F9', '#E2E8F0', '#94A3B8', '#334155']
+        ];
+        const p = palettes[idx % palettes.length];
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400">
+          <defs>
+            <linearGradient id="g${idx}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${p[0]}"/>
+              <stop offset="100%" stop-color="${p[1]}"/>
+            </linearGradient>
+          </defs>
+          <rect width="320" height="400" fill="url(#g${idx})"/>
+          <circle cx="${90 + (idx * 37) % 140}" cy="${120 + (idx * 29) % 100}" r="${52 + (idx % 3) * 14}" fill="${p[2]}" opacity="0.28"/>
+          <rect x="44" y="190" width="232" height="140" rx="18" fill="#FFFFFF" opacity="0.72"/>
+          <circle cx="92" cy="240" r="22" fill="${p[2]}" opacity="0.55"/>
+          <path d="M56 312 L135 245 L190 290 L232 258 L264 312 Z" fill="${p[3]}" opacity="0.35"/>
+        </svg>`;
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+      }
+
+      function buildMockSearchResults(platformKey, query) {
+        const q = query.trim();
+        if (platformKey === 'pinterest') {
+          const angles = ['Aesthetic Minimalist', 'Inspirasi Desain', 'Referensi Warna', 'Koleksi HD', 'Setup Modern', 'Gaya Terbaru'];
+          return angles.map((tag, idx) => ({
+            type: 'image',
+            platform: 'Pinterest',
+            title: `${q} — ${tag} #${idx + 1}`,
+            author: `pin.koleksi${idx + 1}`,
+            duration: 'Foto HD',
+            url: `https://www.pinterest.com/pin/${910000 + idx * 137}/`,
+            thumb: makePinSvgThumb(q, idx)
+          }));
+        }
+        if (platformKey === 'spotify') {
+          return [
+            { type: 'audio', platform: 'Spotify', title: `${q} (Original Mix)`, author: 'Tulus', duration: '03:54', url: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT' },
+            { type: 'audio', platform: 'Spotify', title: `${q} — Acoustic Version`, author: 'Hindia', duration: '04:12', url: 'https://open.spotify.com/track/7qiZfU4dY1lWllzX7mPBI3' },
+            { type: 'audio', platform: 'Spotify', title: `${q} (Live Session)`, author: 'Nadin Amizah', duration: '04:28', url: 'https://open.spotify.com/track/1BxfuPKGuaTgP7aM0Bbdwr' },
+            { type: 'audio', platform: 'Spotify', title: `${q} — Lo-Fi Instrumental`, author: 'Chill Beats ID', duration: '02:49', url: 'https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp' }
+          ];
+        }
+        return [
+          { type: 'video', platform: 'YouTube', title: `${q} (Official Video) [4K]`, author: 'Studio Musik', duration: '03:45', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+          { type: 'video', platform: 'YouTube', title: `Tutorial & Review Lengkap ${q}`, author: 'Kreator Tech', duration: '08:12', url: 'https://www.youtube.com/watch?v=5qap5aO4i9A' },
+          { type: 'video', platform: 'YouTube', title: `${q} — Versi Live & Lirik`, author: 'Konser ID', duration: '04:19', url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk' },
+          { type: 'video', platform: 'YouTube', title: `Kumpulan Terbaik ${q}`, author: 'Arsip Media', duration: '12:04', url: 'https://www.youtube.com/watch?v=DWcJFNfaw9c' }
+        ];
+      }
+
+      function renderSearchResults(platformKey, query, items, page = 1) {
+        const isPin = platformKey === 'pinterest';
+        reloadPinBtn.classList.toggle('hidden', !isPin);
+        pinLoadMoreWrap.classList.toggle('hidden', !isPin || !items.length);
+        searchResultsLabel.textContent = isPin
+          ? `Pinterest: "${query}" · Hal ${page} (${items.length} foto)`
+          : `Hasil Pencarian ${items[0] ? items[0].platform : platformKey}: "${query}"`;
+        searchResultsContainer.innerHTML = '';
+
+        if (!items.length) {
+          searchResultsContainer.innerHTML = '<div style="font-size:0.82rem; color:var(--text-muted); padding:8px 0;">Tidak ada hasil ditemukan untuk kata kunci tersebut.</div>';
+          searchResultsBox.classList.remove('hidden');
+          return;
+        }
+
+        if (platformKey === 'pinterest') {
+          const grid = document.createElement('div');
+          grid.className = 'pin-grid';
+          items.forEach((item, idx) => {
+            const card = document.createElement('div');
+            card.className = 'pin-card';
+
+            const img = document.createElement('img');
+            img.className = 'pin-thumb';
+            img.referrerPolicy = 'no-referrer';
+            img.src = (item.thumb && item.thumb.startsWith('http')) ? `${API_BASE}/api/image-proxy?url=${encodeURIComponent(item.thumb)}` : '';
+            img.alt = item.title;
+            img.loading = 'lazy';
+            img.onerror = function () {
+              if (item.thumb && !this.dataset.proxied && item.thumb.startsWith('http')) {
+                this.dataset.proxied = '1';
+                this.src = `${API_BASE}/api/image-proxy?url=${encodeURIComponent(item.thumb)}`;
+              }
+            };
+
+            const body = document.createElement('div');
+            body.className = 'pin-body';
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'pin-title';
+            titleEl.textContent = item.title;
+
+            const actions = document.createElement('div');
+            actions.className = 'pin-actions';
+
+            const pickBtn = document.createElement('button');
+            pickBtn.type = 'button';
+            pickBtn.className = 'btn btn-soft';
+            pickBtn.textContent = 'Pilih';
+            pickBtn.addEventListener('click', () => {
+              currentMedia = {
+                url: item.url,
+                platform: 'Pinterest',
+                author: item.author || 'pinterest',
+                duration: 'Foto HD',
+                rawTitle: item.title,
+                imageUrl: item.thumb
+              };
+              urlInput.value = item.url;
+              renderPreview();
+              showToast('Foto dipilih ke editor judul');
+            });
+
+            const dlBtn = document.createElement('button');
+            dlBtn.type = 'button';
+            dlBtn.className = 'btn btn-primary';
+            dlBtn.textContent = 'Unduh';
+            dlBtn.addEventListener('click', () => {
+              currentMedia = {
+                url: item.url,
+                platform: 'Pinterest',
+                author: item.author || 'pinterest',
+                duration: 'Foto HD',
+                rawTitle: item.title,
+                imageUrl: item.thumb
+              };
+              urlInput.value = item.url;
+              renderPreview();
+              downloadSelectedPinterestImage(item);
+            });
+
+            actions.appendChild(pickBtn);
+            actions.appendChild(dlBtn);
+            body.appendChild(titleEl);
+            body.appendChild(actions);
+            card.appendChild(img);
+            card.appendChild(body);
+            grid.appendChild(card);
+          });
+          searchResultsContainer.appendChild(grid);
+        } else {
+          const list = document.createElement('div');
+          list.className = 'search-list';
+          items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'search-item';
+
+            const info = document.createElement('div');
+            info.className = 'search-item-info';
+            info.innerHTML = `
+              <div class="search-item-title">${item.title}</div>
+              <div class="search-item-meta">${item.author} &middot; ${item.duration}</div>
+            `;
+
+            const pickBtn = document.createElement('button');
+            pickBtn.type = 'button';
+            pickBtn.className = 'btn btn-primary btn-sm';
+            pickBtn.textContent = 'Pilih';
+            pickBtn.addEventListener('click', () => {
+              currentMedia = {
+                url: item.url,
+                platform: item.platform,
+                author: item.author || 'creator',
+                duration: item.duration || '-',
+                rawTitle: item.title
+              };
+              urlInput.value = item.url;
+              renderPreview();
+              searchResultsBox.classList.add('hidden');
+              showToast('Media dipilih: ' + item.platform);
+            });
+
+            row.appendChild(info);
+            row.appendChild(pickBtn);
+            list.appendChild(row);
+          });
+          searchResultsContainer.appendChild(list);
+        }
+        searchResultsBox.classList.remove('hidden');
+      }
+
+      async function triggerInAppDownload(dlUrl, filename, jobId) {
+        try {
+          showToast('Mengunduh di dalam aplikasi...');
+          const res = await fetch(dlUrl);
+          if (!res.ok) throw new Error('Gagal mengunduh file (' + res.status + ')');
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = filename;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            URL.revokeObjectURL(blobUrl);
+            a.remove();
+          }, 2000);
+
+          if (jobId) {
+            const target = history.find(h => h.id === jobId);
+            if (target) {
+              target.status = 'done';
+              target.progress = 100;
+              saveStorage('vibesave_history', history);
+              renderHistory();
+            }
+          }
+          showToast('Selesai diunduh: ' + filename);
+        } catch (err) {
+          if (jobId) {
+            const target = history.find(h => h.id === jobId);
+            if (target) {
+              target.status = 'done';
+              target.progress = 100;
+              saveStorage('vibesave_history', history);
+              renderHistory();
+            }
+          }
+          showToast(err.message || 'Gagal mengunduh file');
+        }
+      }
+
+      function downloadSelectedPinterestImage(item) {
+        const clean = cleanTitleString({ platform: 'Pinterest', author: item.author || 'pinterest', rawTitle: item.title });
+        const filename = `${clean}.jpg`;
+        const jobId = Date.now();
+        history.unshift({
+          id: jobId,
+          filename,
+          platform: 'Pinterest',
+          formatLabel: 'Foto HD (JPG)',
+          status: 'downloading',
+          progress: 45,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveStorage('vibesave_history', history);
+        renderHistory();
+        if (item.thumb && item.thumb.startsWith('http')) {
+          const dlUrl = `${API_BASE}/api/download-image?url=${encodeURIComponent(item.thumb)}&filename=${encodeURIComponent(clean)}&ext=jpg`;
+          triggerInAppDownload(dlUrl, filename, jobId);
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      function applyTheme(theme) {
+        settings.theme = theme;
+        document.body.setAttribute('data-theme', theme);
+        document.querySelectorAll('.theme-swatch').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.setTheme === theme);
+        });
+        saveStorage('vibesave_settings', settings);
+      }
+
+      function detectPlatformFromUrl(url) {
+        const u = (url || '').toLowerCase();
+        if (u.includes('music.youtube.com')) return 'ytmusic';
+        if (u.includes('tiktok.com')) return 'tiktok';
+        if (u.includes('spotify.com')) return 'spotify';
+        if (u.includes('instagram.com')) return 'instagram';
+        if (u.includes('facebook.com') || u.includes('fb.watch')) return 'facebook';
+        if (u.includes('threads.net') || u.includes('threads.com')) return 'threads';
+        if (u.includes('twitter.com') || u.includes('x.com')) return 'x';
+        if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+        if (u.includes('soundcloud.com')) return 'soundcloud';
+        if (u.includes('pinterest.') || u.includes('pin.it')) return 'pinterest';
+        if (u.includes('reddit.com') || u.includes('redd.it')) return 'reddit';
+        if (u.includes('twitch.tv')) return 'twitch';
+        if (u.includes('bilibili.') || u.includes('b23.tv')) return 'bilibili';
+        if (u.includes('capcut.com')) return 'capcut';
+        if (u.includes('snackvideo.') || u.includes('sck.io')) return 'snackvideo';
+        if (u.includes('vimeo.com')) return 'vimeo';
+        return 'tiktok';
+      }
+
+      function cleanTitleString(media) {
+        let title = media.rawTitle || 'Media Download';
+
+        if (settings.stripHashtags) {
+          title = title.replace(/#[A-Za-z0-9_]+/g, '');
+        }
+        if (settings.stripMentions) {
+          title = title.replace(/@[A-Za-z0-9_.]+/g, '');
+        }
+        if (settings.stripSpam) {
+          const spamPatterns = [
+            /\(official\s*(video|audio|mv|lyric\s*video)?\)/gi,
+            /\[official\s*(video|audio|mv|lyric\s*video)?\]/gi,
+            /\[lyrics?\]/gi,
+            /\(lyrics?\)/gi,
+            /\brepublish\b/gi
+          ];
+          spamPatterns.forEach(re => { title = title.replace(re, ''); });
+        }
+        if (settings.blockWords && settings.blockWords.length) {
+          settings.blockWords.forEach(word => {
+            if (!word) return;
+            const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            title = title.replace(new RegExp('\\b' + escaped + '\\b', 'gi'), '');
+          });
+        }
+        if (settings.stripEmoji) {
+          title = title.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+          title = title.replace(/[<>:"/\\|?*!]+/g, ' ');
+        }
+
+        title = title.replace(/\s*[-–|]\s*$/g, '').replace(/\s+/g, ' ').trim();
+        if (!title) title = 'Media Bersih';
+
+        const pattern = settings.template === 'custom' ? (settings.customPattern || '{title}') : settings.template;
+        const today = new Date().toISOString().slice(0, 10);
+        let result = pattern
+          .replace(/\{title\}/g, title)
+          .replace(/\{author\}/g, (media.author || 'kreator').replace(/^@/, ''))
+          .replace(/\{platform\}/g, media.platform || 'Media')
+          .replace(/\{date\}/g, today);
+
+        result = result.replace(/\s+/g, ' ').trim();
+
+        if (settings.letterCase === 'title') {
+          result = result.replace(/\b\w+/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        } else if (settings.letterCase === 'lower') {
+          result = result.toLowerCase();
+        } else if (settings.letterCase === 'upper') {
+          result = result.toUpperCase();
+        }
+
+        if (result.length > settings.maxLength) {
+          result = result.slice(0, settings.maxLength).trim();
+        }
+
+        if (settings.separator === 'underscore') {
+          result = result.replace(/\s+/g, '_');
+        } else if (settings.separator === 'dash') {
+          result = result.replace(/\s+/g, '-');
+        }
+
+        return result || 'media_download';
+      }
+
+      function getFormatList(platform) {
+        if (['Spotify', 'YT Music', 'SoundCloud'].includes(platform)) return FORMAT_OPTIONS.spotify;
+        if (platform === 'Pinterest' && currentMedia.type !== 'video') return FORMAT_OPTIONS.image;
+        return FORMAT_OPTIONS.video;
+      }
+
+      function getSelectedExtension() {
+        const val = formatSelect.value;
+        const list = getFormatList(currentMedia.platform);
+        const found = list.find(f => f.value === val);
+        return found ? found.ext : (list[0]?.ext || 'mp4');
+      }
+
+      function populateFormats(platform) {
+        const list = getFormatList(platform);
+        const prev = formatSelect.value;
+        formatSelect.innerHTML = '';
+        list.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.value;
+          opt.textContent = item.label;
+          formatSelect.appendChild(opt);
+        });
+        if (list.some(i => i.value === prev)) {
+          formatSelect.value = prev;
+        }
+      }
+
+      function renderPreview() {
+        detectedPlatformBadge.textContent = currentMedia.platform;
+        detectedAuthorBadge.textContent = '@' + currentMedia.author;
+        detectedDurationBadge.textContent = currentMedia.duration;
+        rawTitleText.textContent = currentMedia.rawTitle;
+        populateFormats(currentMedia.platform);
+        const clean = cleanTitleString(currentMedia);
+        const ext = getSelectedExtension();
+        cleanTitleInput.value = `${clean}.${ext}`;
+        formatterLivePreview.textContent = `${clean}.${ext}`;
+      }
+
+      function renderBlockWords() {
+        blockWordsList.innerHTML = '';
+        (settings.blockWords || []).forEach(word => {
+          const span = document.createElement('span');
+          span.className = 'chip';
+          span.innerHTML = `<span>${word}</span>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', 'Hapus kata ' + word);
+          btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          btn.addEventListener('click', () => {
+            settings.blockWords = settings.blockWords.filter(w => w !== word);
+            saveStorage('vibesave_settings', settings);
+            renderBlockWords();
+            renderPreview();
+          });
+          span.appendChild(btn);
+          blockWordsList.appendChild(span);
+        });
+      }
+
+      function renderHistory() {
+        historyCount.textContent = String(history.length);
+        if (!history.length) {
+          historyList.innerHTML = '<div style="text-align:center; padding:28px 12px; color:var(--text-muted); font-size:0.84rem;">Belum ada riwayat unduhan. Tempel tautan di tab Unduh Media untuk memulai.</div>';
+          return;
+        }
+        historyList.innerHTML = '';
+        history.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'history-item';
+
+          const main = document.createElement('div');
+          main.className = 'history-main';
+          main.innerHTML = `
+            <div class="history-name">${item.filename}</div>
+            <div class="history-meta">${item.platform} &middot; ${item.formatLabel} &middot; ${item.status === 'done' ? 'Selesai (' + item.time + ')' : 'Mengunduh ' + item.progress + '%'}</div>
+          `;
+          if (item.status !== 'done') {
+            main.innerHTML += `<div class="progress-track"><div class="progress-fill" style="width:${item.progress}%"></div></div>`;
+          }
+
+          const actions = document.createElement('div');
+          actions.style.display = 'flex';
+          actions.style.gap = '6px';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'btn btn-soft btn-sm';
+          copyBtn.textContent = 'Salin Nama';
+          copyBtn.addEventListener('click', () => copyText(item.filename));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-soft btn-sm';
+          delBtn.textContent = 'Hapus';
+          delBtn.addEventListener('click', () => {
+            history = history.filter(h => h.id !== item.id);
+            saveStorage('vibesave_history', history);
+            renderHistory();
+          });
+
+          actions.appendChild(copyBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(main);
+          row.appendChild(actions);
+          historyList.appendChild(row);
+        });
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Nama file disalin!')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Nama file disalin!'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+        document.getElementById('tab-downloader').classList.toggle('hidden', tabName !== 'downloader');
+        document.getElementById('tab-formatter').classList.toggle('hidden', tabName !== 'formatter');
+        document.getElementById('tab-history').classList.toggle('hidden', tabName !== 'history');
+      }
+
+      // Event Bindings
+      document.querySelectorAll('.theme-swatch').forEach(btn => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+      });
+
+      document.querySelectorAll('.nav-tab').forEach(tab => {
+        tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+      });
+
+      quickFormatBtn.addEventListener('click', () => switchTab('formatter'));
+
+      document.querySelectorAll('.platform-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.platform-pill').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          const key = pill.dataset.sample;
+          currentMedia = { ...SAMPLES[key] };
+          if (['spotify', 'youtube', 'pinterest'].includes(key)) {
+            urlInput.placeholder = `Tempel link ${currentMedia.platform} atau ketik judul untuk mencari...`;
+          } else {
+            urlInput.placeholder = `Tempel link ${currentMedia.platform}...`;
+          }
+          urlInput.value = currentMedia.url;
+          searchResultsBox.classList.add('hidden');
+          renderPreview();
+          showToast('Platform ' + currentMedia.platform + ' dipilih');
+        });
+      });
+
+      urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchInfoBtn.click(); } });
+
+      clearUrlBtn.addEventListener('click', () => {
+        urlInput.value = '';
+        urlInput.focus();
+      });
+
+      fetchInfoBtn.addEventListener('click', async () => {
+        const val = urlInput.value.trim();
+        if (!val) {
+          showToast('Tempel tautan atau ketik judul terlebih dahulu');
+          return;
+        }
+        const isUrl = /^https?:\/\//i.test(val);
+        if (!isUrl) {
+          const activePill = document.querySelector('.platform-pill.active');
+          let pKey = activePill ? activePill.dataset.sample : 'youtube';
+          if (!['spotify', 'youtube', 'pinterest'].includes(pKey)) pKey = 'youtube';
+          fetchInfoBtn.disabled = true;
+          showToast('Mencari di ' + pKey + '...');
+          try {
+            const res = await fetch(`${API_BASE}/api/search?platform=${encodeURIComponent(pKey)}&q=${encodeURIComponent(val)}&page=1`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Gagal mencari media');
+            if (pKey === 'pinterest') pinState = { query: val, page: 1 };
+            renderSearchResults(pKey, val, data.results || [], 1);
+          } catch (err) {
+            showToast(err.message || 'Gagal mencari media');
+          } finally {
+            fetchInfoBtn.disabled = false;
+          }
+          return;
+        }
+        searchResultsBox.classList.add('hidden');
+        fetchInfoBtn.disabled = true;
+        showToast('Mengambil info media...');
+        try {
+          const res = await fetch(API_BASE + '/api/info', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: val })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Gagal mengambil info');
+          currentMedia = {
+            url: val,
+            platform: (data.platform || 'Media').toUpperCase(),
+            author: data.author || 'creator',
+            duration: data.duration || '-',
+            rawTitle: data.title || 'Untitled Media'
+          };
+          renderPreview();
+          showToast('Info media berhasil diambil');
+        } catch (err) {
+          showToast(err.message || 'Gagal mengambil info media');
+        } finally {
+          fetchInfoBtn.disabled = false;
+        }
+      });
+
+      formatSelect.addEventListener('change', () => {
+        const base = cleanTitleInput.value.replace(/\.[^.]+$/, '');
+        cleanTitleInput.value = `${base}.${getSelectedExtension()}`;
+      });
+
+      copyCleanNameBtn.addEventListener('click', () => {
+        copyText(cleanTitleInput.value.trim());
+      });
+
+      downloadBtn.addEventListener('click', () => {
+        const rawUrl = urlInput.value.trim();
+        if (!rawUrl) { showToast('Tempel tautan media terlebih dahulu'); return; }
+        const fullFilename = cleanTitleInput.value.trim() || 'media_download.mp4';
+        const baseName = fullFilename.replace(/\.[^.]+$/, '');
+        const format = formatSelect.value;
+        const fmtOpt = formatSelect.options[formatSelect.selectedIndex];
+
+        const job = {
+          id: Date.now(),
+          filename: fullFilename,
+          platform: currentMedia.platform,
+          formatLabel: fmtOpt ? fmtOpt.textContent : format,
+          status: 'downloading',
+          progress: 40,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        };
+        history.unshift(job);
+        saveStorage('vibesave_history', history);
+        renderHistory();
+
+        const isPinImage = currentMedia.platform === 'Pinterest' && currentMedia.type !== 'video' && (currentMedia.imageUrl || /pinimg\.com/i.test(rawUrl));
+        const ext = getSelectedExtension();
+        const dlUrl = isPinImage
+          ? `${API_BASE}/api/download-image?url=${encodeURIComponent(currentMedia.imageUrl || rawUrl)}&filename=${encodeURIComponent(baseName)}&ext=${encodeURIComponent(ext)}`
+          : `${API_BASE}/api/download?url=${encodeURIComponent(rawUrl)}&format=${encodeURIComponent(format)}&filename=${encodeURIComponent(baseName)}`;
+        triggerInAppDownload(dlUrl, fullFilename, job.id);
+      });
+
+      clearHistoryBtn.addEventListener('click', () => {
+        history = [];
+        saveStorage('vibesave_history', history);
+        renderHistory();
+        showToast('Riwayat dibersihkan');
+      });
+
+      // Formatter settings listeners
+      templateSelect.value = settings.template;
+      customPatternInput.value = settings.customPattern;
+      customPatternWrap.classList.toggle('hidden', settings.template !== 'custom');
+      caseSelect.value = settings.letterCase;
+      separatorSelect.value = settings.separator;
+      maxLenRange.value = settings.maxLength;
+      maxLenVal.textContent = String(settings.maxLength);
+      optStripHashtags.checked = settings.stripHashtags;
+      optStripMentions.checked = settings.stripMentions;
+      optStripEmoji.checked = settings.stripEmoji;
+      optStripSpam.checked = settings.stripSpam;
+
+      function syncSettings() {
+        settings.template = templateSelect.value;
+        settings.customPattern = customPatternInput.value;
+        settings.letterCase = caseSelect.value;
+        settings.separator = separatorSelect.value;
+        settings.maxLength = Number(maxLenRange.value);
+        settings.stripHashtags = optStripHashtags.checked;
+        settings.stripMentions = optStripMentions.checked;
+        settings.stripEmoji = optStripEmoji.checked;
+        settings.stripSpam = optStripSpam.checked;
+        maxLenVal.textContent = String(settings.maxLength);
+        customPatternWrap.classList.toggle('hidden', settings.template !== 'custom');
+        saveStorage('vibesave_settings', settings);
+        renderPreview();
+      }
+
+      [templateSelect, customPatternInput, caseSelect, separatorSelect, maxLenRange, optStripHashtags, optStripMentions, optStripEmoji, optStripSpam].forEach(el => {
+        el.addEventListener('input', syncSettings);
+        el.addEventListener('change', syncSettings);
+      });
+
+      document.querySelectorAll('.token-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          customPatternInput.value += (customPatternInput.value ? ' ' : '') + btn.dataset.token;
+          syncSettings();
+        });
+      });
+
+      addBlockWordBtn.addEventListener('click', () => {
+        const w = customBlockInput.value.trim().toLowerCase();
+        if (!w) return;
+        if (!settings.blockWords.includes(w)) {
+          settings.blockWords.push(w);
+          saveStorage('vibesave_settings', settings);
+          renderBlockWords();
+          renderPreview();
+        }
+        customBlockInput.value = '';
+      });
+
+      // Init
+      applyTheme(settings.theme);
+      urlInput.value = currentMedia.url;
+      renderBlockWords();
+      renderPreview();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
