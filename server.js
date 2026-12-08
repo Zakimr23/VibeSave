@@ -1,16 +1,21 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const os = require('os');
 const fs = require('fs');
 const { execFile, spawn } = require('child_process');
 
 const app = express();
 const PORT = process.env.PORT || 3456;
-const DOWNLOAD_DIR = path.join(__dirname, 'downloads');
+const DOWNLOAD_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'vibesave_downloads')
+  : path.join(__dirname, 'downloads');
 
-if (!fs.existsSync(DOWNLOAD_DIR)) {
-  fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
-}
+try {
+  if (!fs.existsSync(DOWNLOAD_DIR)) {
+    fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
+  }
+} catch {}
 
 app.use(cors());
 app.use(express.json());
@@ -261,21 +266,40 @@ app.get('/api/search', async (req, res) => {
   }
 
   const searchQuery = platform === 'spotify' ? `ytsearch6:${query} audio` : `ytsearch6:${query}`;
-  execFile('yt-dlp', ['--dump-single-json', '--flat-playlist', '--no-warnings', searchQuery], { timeout: 25000 }, (err, stdout) => {
-    if (err) return res.status(500).json({ error: 'Gagal mencari media.' });
+  execFile('yt-dlp', ['--dump-single-json', '--flat-playlist', '--no-warnings', searchQuery], { timeout: 25000 }, async (err, stdout) => {
+    if (!err && stdout) {
+      try {
+        const data = JSON.parse(stdout);
+        const entries = (data.entries || []).slice(0, 6).map(e => ({
+          type: platform === 'spotify' ? 'audio' : 'video',
+          platform: platform === 'spotify' ? 'Spotify' : 'YouTube',
+          title: e.title || query,
+          author: e.uploader || e.channel || 'Creator',
+          duration: e.duration_string || (e.duration ? `${Math.floor(e.duration / 60)}:${String(Math.floor(e.duration % 60)).padStart(2, '0')}` : '-'),
+          url: e.url && e.url.startsWith('http') ? e.url : `https://www.youtube.com/watch?v=${e.id}`
+        }));
+        return res.json({ results: entries });
+      } catch {}
+    }
+    // HTTP fallback for serverless (Vercel) where yt-dlp binary is unavailable
     try {
-      const data = JSON.parse(stdout);
-      const entries = (data.entries || []).slice(0, 6).map(e => ({
+      const ep = platform === 'spotify'
+        ? `https://api.siputzx.my.id/api/s/spotify?query=${encodeURIComponent(query)}`
+        : `https://api.siputzx.my.id/api/s/youtube?query=${encodeURIComponent(query)}`;
+      const apiRes = await fetch(ep, { signal: AbortSignal.timeout(15000) });
+      const json = await apiRes.json();
+      const raw = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.result) ? json.result : []);
+      const entries = raw.slice(0, 6).map(e => ({
         type: platform === 'spotify' ? 'audio' : 'video',
         platform: platform === 'spotify' ? 'Spotify' : 'YouTube',
-        title: e.title || query,
-        author: e.uploader || e.channel || 'Creator',
-        duration: e.duration_string || (e.duration ? `${Math.floor(e.duration / 60)}:${String(Math.floor(e.duration % 60)).padStart(2, '0')}` : '-'),
-        url: e.url && e.url.startsWith('http') ? e.url : `https://www.youtube.com/watch?v=${e.id}`
-      }));
-      res.json({ results: entries });
-    } catch (e) {
-      res.status(500).json({ error: 'Gagal memproses hasil pencarian.' });
+        title: e.title || e.name || query,
+        author: e.artist || e.author?.name || e.channel || 'Creator',
+        duration: e.duration || e.timestamp || '-',
+        url: e.url || e.link || e.track_url || ''
+      })).filter(x => x.url);
+      return res.json({ results: entries });
+    } catch {
+      return res.status(500).json({ error: 'Gagal mencari media.' });
     }
   });
 });
@@ -454,6 +478,10 @@ app.get('/api/download', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`VibeSave Web berjalan di http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`VibeSave Web berjalan di http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
