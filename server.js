@@ -348,6 +348,47 @@ app.get('/api/download-image', async (req, res) => {
   }
 });
 
+
+async function resolveMediaHttpFallback(url, platform, format) {
+  const isAudio = format.startsWith('mp3') || format === 'm4a' || format === 'flac';
+  if (platform === 'tiktok') {
+    const r = await fetch(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(15000) });
+    const j = await r.json();
+    const d = j?.data || {};
+    return {
+      title: d.title || 'TikTok Media',
+      author: d.author?.unique_id || d.author?.nickname || 'tiktok',
+      downloadUrl: isAudio ? (d.music || d.play) : (d.hdplay || d.play),
+      ext: isAudio ? 'mp3' : 'mp4'
+    };
+  }
+  const epMap = {
+    instagram: `https://api.siputzx.my.id/api/d/igdl?url=${encodeURIComponent(url)}`,
+    facebook: `https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(url)}`,
+    threads: `https://api.siputzx.my.id/api/d/threads?url=${encodeURIComponent(url)}`,
+    x: `https://api.siputzx.my.id/api/d/twitter?url=${encodeURIComponent(url)}`,
+    spotify: `https://api.siputzx.my.id/api/d/spotify?url=${encodeURIComponent(url)}`,
+    youtube: isAudio
+      ? `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`
+      : `https://api.siputzx.my.id/api/d/ytmp4?url=${encodeURIComponent(url)}`,
+    ytmusic: `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`
+  };
+  const ep = epMap[platform];
+  if (!ep) return null;
+  const r = await fetch(ep, { signal: AbortSignal.timeout(20000) });
+  const j = await r.json();
+  const d = j?.data || j?.result || {};
+  const first = Array.isArray(d) ? d[0] : d;
+  const dl = first?.dl || first?.url || first?.download_url || first?.hd || first?.sd || first?.mp3 || first?.mp4;
+  if (!dl) return null;
+  return {
+    title: first?.title || d?.title || 'Media Download',
+    author: first?.author || d?.author || platform,
+    downloadUrl: dl,
+    ext: isAudio ? 'mp3' : 'mp4'
+  };
+}
+
 app.post('/api/info', async (req, res) => {
   const { url } = req.body || {};
   if (!url) return res.status(400).json({ error: 'URL tidak boleh kosong.' });
@@ -395,9 +436,20 @@ app.post('/api/info', async (req, res) => {
     }
   }
 
-  execFile('yt-dlp', ['--dump-single-json', '--no-warnings', '--no-playlist', url], { timeout: 25000 }, (err, stdout, stderr) => {
+  execFile('yt-dlp', ['--dump-single-json', '--no-warnings', '--no-playlist', url], { timeout: 25000 }, async (err, stdout, stderr) => {
     if (err) {
-      return res.status(500).json({ error: 'Gagal mengambil info media. Pastikan yt-dlp terinstal dan link valid.', detail: stderr });
+      try {
+        const fb = await resolveMediaHttpFallback(url, platform, 'mp4-1080');
+        if (fb) {
+          return res.json({
+            platform,
+            title: fb.title,
+            author: fb.author,
+            duration: '-'
+          });
+        }
+      } catch {}
+      return res.status(500).json({ error: 'Gagal mengambil info media. Pastikan link valid.', detail: stderr });
     }
     try {
       const info = JSON.parse(stdout);
@@ -414,12 +466,33 @@ app.post('/api/info', async (req, res) => {
   });
 });
 
-app.get('/api/download', (req, res) => {
+async function streamHttpFallbackDownload(res, url, platform, format, safeBase) {
+  const fb = await resolveMediaHttpFallback(url, platform, format);
+  if (!fb || !fb.downloadUrl) return false;
+  const mediaRes = await fetch(fb.downloadUrl, { signal: AbortSignal.timeout(45000) });
+  if (!mediaRes.ok) return false;
+  const buf = Buffer.from(await mediaRes.arrayBuffer());
+  const ext = format.startsWith('mp3') ? 'mp3' : (format === 'm4a' ? 'm4a' : (format === 'flac' ? 'flac' : fb.ext));
+  res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.${ext}"`);
+  res.setHeader('Content-Type', mediaRes.headers.get('content-type') || 'application/octet-stream');
+  res.send(buf);
+  return true;
+}
+
+app.get('/api/download', async (req, res) => {
   const { url, format = 'mp4-1080', filename = 'media_download' } = req.query;
   if (!url) return res.status(400).send('URL wajib diisi.');
 
   const platform = detectPlatform(url);
   const safeBase = sanitizeFilename(filename);
+
+  if (process.env.VERCEL) {
+    try {
+      const ok = await streamHttpFallbackDownload(res, String(url), platform, String(format), safeBase);
+      if (ok) return;
+    } catch {}
+    return res.status(500).send('Gagal mengunduh media dari platform ini.');
+  }
   const jobId = Date.now();
   const jobDir = path.join(DOWNLOAD_DIR, `job_${jobId}`);
   fs.mkdirSync(jobDir, { recursive: true });

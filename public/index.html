@@ -1667,7 +1667,7 @@
 
       async function triggerInAppDownload(dlUrl, filename, jobId) {
         try {
-          showToast('Mengunduh di dalam aplikasi...');
+          showToast('Menyiapkan unduhan...');
           const res = await fetch(dlUrl);
           if (!res.ok) throw new Error('Gagal mengunduh file (' + res.status + ')');
           const blob = await res.blob();
