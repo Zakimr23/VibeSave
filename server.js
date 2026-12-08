@@ -265,6 +265,87 @@ app.get('/api/search', async (req, res) => {
     }
   }
 
+  async function searchHttpFallback() {
+    if (platform === 'spotify') {
+      // Fast, reliable music search via Deezer -> iTunes -> siputzx
+      try {
+        const dz = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=8`, { signal: AbortSignal.timeout(6000) });
+        if (dz.ok) {
+          const dzJson = await dz.json();
+          const tracks = Array.isArray(dzJson?.data) ? dzJson.data : [];
+          if (tracks.length) {
+            return tracks.map(t => {
+              const sec = Number(t.duration || 0);
+              const durStr = sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '-';
+              return {
+                type: 'audio',
+                platform: 'Spotify',
+                title: String(t.title || query),
+                author: String(t.artist?.name || 'Artist'),
+                duration: durStr,
+                url: `https://www.youtube.com/results?search_query=${encodeURIComponent((t.artist?.name || '') + ' ' + (t.title || query) + ' audio')}`
+              };
+            });
+          }
+        }
+      } catch {}
+
+      try {
+        const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=8`, { signal: AbortSignal.timeout(6000) });
+        if (it.ok) {
+          const itJson = await it.json();
+          const tracks = Array.isArray(itJson?.results) ? itJson.results : [];
+          if (tracks.length) {
+            return tracks.map(t => {
+              const sec = Math.floor(Number(t.trackTimeMillis || 0) / 1000);
+              const durStr = sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '-';
+              return {
+                type: 'audio',
+                platform: 'Spotify',
+                title: String(t.trackName || query),
+                author: String(t.artistName || 'Artist'),
+                duration: durStr,
+                url: `https://www.youtube.com/results?search_query=${encodeURIComponent((t.artistName || '') + ' ' + (t.trackName || query) + ' audio')}`
+              };
+            });
+          }
+        }
+      } catch {}
+    }
+
+    const ep = platform === 'spotify'
+      ? `https://api.siputzx.my.id/api/s/spotify?query=${encodeURIComponent(query)}`
+      : `https://api.siputzx.my.id/api/s/youtube?query=${encodeURIComponent(query)}`;
+    const apiRes = await fetch(ep, { signal: AbortSignal.timeout(7000) });
+    const json = await apiRes.json();
+    const raw = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.result) ? json.result : []);
+    return raw.slice(0, 6).map(e => {
+      const dur = typeof e.duration === 'object'
+        ? (e.duration?.timestamp || e.duration?.text || '-')
+        : (e.duration || e.timestamp || '-');
+      const auth = typeof e.author === 'object'
+        ? (e.author?.name || e.author?.title || 'Creator')
+        : (e.artist || e.author || e.channel || 'Creator');
+      return {
+        type: platform === 'spotify' ? 'audio' : 'video',
+        platform: platform === 'spotify' ? 'Spotify' : 'YouTube',
+        title: String(e.title || e.name || query),
+        author: String(auth),
+        duration: String(dur),
+        url: e.url || e.link || e.track_url || ''
+      };
+    }).filter(x => x.url);
+  }
+
+  if (process.env.VERCEL) {
+    try {
+      const entries = await searchHttpFallback();
+      return res.json({ results: entries });
+    } catch {
+      return res.status(500).json({ error: 'Gagal mencari media.' });
+    }
+  }
+
   const searchQuery = platform === 'spotify' ? `ytsearch6:${query} audio` : `ytsearch6:${query}`;
   execFile('yt-dlp', ['--dump-single-json', '--flat-playlist', '--no-warnings', searchQuery], { timeout: 25000 }, async (err, stdout) => {
     if (!err && stdout) {
@@ -281,22 +362,8 @@ app.get('/api/search', async (req, res) => {
         return res.json({ results: entries });
       } catch {}
     }
-    // HTTP fallback for serverless (Vercel) where yt-dlp binary is unavailable
     try {
-      const ep = platform === 'spotify'
-        ? `https://api.siputzx.my.id/api/s/spotify?query=${encodeURIComponent(query)}`
-        : `https://api.siputzx.my.id/api/s/youtube?query=${encodeURIComponent(query)}`;
-      const apiRes = await fetch(ep, { signal: AbortSignal.timeout(15000) });
-      const json = await apiRes.json();
-      const raw = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.result) ? json.result : []);
-      const entries = raw.slice(0, 6).map(e => ({
-        type: platform === 'spotify' ? 'audio' : 'video',
-        platform: platform === 'spotify' ? 'Spotify' : 'YouTube',
-        title: e.title || e.name || query,
-        author: e.artist || e.author?.name || e.channel || 'Creator',
-        duration: e.duration || e.timestamp || '-',
-        url: e.url || e.link || e.track_url || ''
-      })).filter(x => x.url);
+      const entries = await searchHttpFallback();
       return res.json({ results: entries });
     } catch {
       return res.status(500).json({ error: 'Gagal mencari media.' });
@@ -362,31 +429,58 @@ async function resolveMediaHttpFallback(url, platform, format) {
       ext: isAudio ? 'mp3' : 'mp4'
     };
   }
-  const epMap = {
-    instagram: `https://api.siputzx.my.id/api/d/igdl?url=${encodeURIComponent(url)}`,
-    facebook: `https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(url)}`,
-    threads: `https://api.siputzx.my.id/api/d/threads?url=${encodeURIComponent(url)}`,
-    x: `https://api.siputzx.my.id/api/d/twitter?url=${encodeURIComponent(url)}`,
-    spotify: `https://api.siputzx.my.id/api/d/spotify?url=${encodeURIComponent(url)}`,
-    youtube: isAudio
-      ? `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`
-      : `https://api.siputzx.my.id/api/d/ytmp4?url=${encodeURIComponent(url)}`,
-    ytmusic: `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`
+  const endpointsMap = {
+    instagram: [
+      `https://api.siputzx.my.id/api/d/igdl?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/igdl?url=${encodeURIComponent(url)}`
+    ],
+    facebook: [
+      `https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/fbdl?url=${encodeURIComponent(url)}`
+    ],
+    threads: [
+      `https://api.siputzx.my.id/api/d/threads?url=${encodeURIComponent(url)}`
+    ],
+    x: [
+      `https://api.siputzx.my.id/api/d/twitter?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/twitter?url=${encodeURIComponent(url)}`
+    ],
+    spotify: [
+      `https://api.siputzx.my.id/api/d/spotify?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/spotify?url=${encodeURIComponent(url)}`
+    ],
+    youtube: isAudio ? [
+      `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/ytmp3?url=${encodeURIComponent(url)}`
+    ] : [
+      `https://api.siputzx.my.id/api/d/ytmp4?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/ytmp4?url=${encodeURIComponent(url)}`
+    ],
+    ytmusic: [
+      `https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(url)}`,
+      `https://api.ryzendesu.vip/api/downloader/ytmp3?url=${encodeURIComponent(url)}`
+    ]
   };
-  const ep = epMap[platform];
-  if (!ep) return null;
-  const r = await fetch(ep, { signal: AbortSignal.timeout(20000) });
-  const j = await r.json();
-  const d = j?.data || j?.result || {};
-  const first = Array.isArray(d) ? d[0] : d;
-  const dl = first?.dl || first?.url || first?.download_url || first?.hd || first?.sd || first?.mp3 || first?.mp4;
-  if (!dl) return null;
-  return {
-    title: first?.title || d?.title || 'Media Download',
-    author: first?.author || d?.author || platform,
-    downloadUrl: dl,
-    ext: isAudio ? 'mp3' : 'mp4'
-  };
+  const eps = endpointsMap[platform] || [];
+  for (const ep of eps) {
+    try {
+      const r = await fetch(ep, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const d = j?.data || j?.result || j || {};
+      const first = Array.isArray(d) ? d[0] : d;
+      const dl = first?.dl || first?.url || first?.download_url || first?.link || first?.hd || first?.sd || first?.mp3 || first?.mp4 || d?.dl || d?.url;
+      if (dl && /^https?:\/\//i.test(dl)) {
+        return {
+          title: String(first?.title || d?.title || 'Media Download'),
+          author: String(first?.author?.name || first?.author || d?.author || platform),
+          downloadUrl: dl,
+          ext: isAudio ? 'mp3' : 'mp4'
+        };
+      }
+    } catch {}
+  }
+  return null;
 }
 
 app.post('/api/info', async (req, res) => {
@@ -469,10 +563,15 @@ app.post('/api/info', async (req, res) => {
 async function streamHttpFallbackDownload(res, url, platform, format, safeBase) {
   const fb = await resolveMediaHttpFallback(url, platform, format);
   if (!fb || !fb.downloadUrl) return false;
+  const ext = format.startsWith('mp3') ? 'mp3' : (format === 'm4a' ? 'm4a' : (format === 'flac' ? 'flac' : fb.ext));
+  if (process.env.VERCEL) {
+    // Avoid Vercel 4.5MB serverless payload limit by returning direct CDN URL
+    res.json({ directUrl: fb.downloadUrl, filename: `${safeBase}.${ext}` });
+    return true;
+  }
   const mediaRes = await fetch(fb.downloadUrl, { signal: AbortSignal.timeout(45000) });
   if (!mediaRes.ok) return false;
   const buf = Buffer.from(await mediaRes.arrayBuffer());
-  const ext = format.startsWith('mp3') ? 'mp3' : (format === 'm4a' ? 'm4a' : (format === 'flac' ? 'flac' : fb.ext));
   res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.${ext}"`);
   res.setHeader('Content-Type', mediaRes.headers.get('content-type') || 'application/octet-stream');
   res.send(buf);

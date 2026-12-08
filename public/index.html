@@ -1670,6 +1670,26 @@
           showToast('Menyiapkan unduhan...');
           const res = await fetch(dlUrl);
           if (!res.ok) throw new Error('Gagal mengunduh file (' + res.status + ')');
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('application/json')) {
+            const data = await res.json();
+            if (data.directUrl) {
+              const aDirect = document.createElement('a');
+              aDirect.href = data.directUrl;
+              aDirect.download = data.filename || filename;
+              aDirect.target = '_blank';
+              aDirect.rel = 'noopener';
+              document.body.appendChild(aDirect);
+              aDirect.click();
+              setTimeout(() => aDirect.remove(), 1000);
+              if (jobId) {
+                const target = history.find(h => h.id === jobId);
+                if (target) { target.status = 'done'; target.progress = 100; saveStorage('vibesave_history', history); renderHistory(); }
+              }
+              showToast('Unduhan dimulai: ' + (data.filename || filename));
+              return;
+            }
+          }
           const blob = await res.blob();
           const blobUrl = URL.createObjectURL(blob);
           const a = document.createElement('a');
