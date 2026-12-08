@@ -86,6 +86,64 @@ function extractPinImageUrl(item) {
   return null;
 }
 
+
+async function searchYouTubeDirectHtml(query, limit = 8) {
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9'
+    },
+    signal: AbortSignal.timeout(7000)
+  });
+  if (!res.ok) return [];
+  const html = await res.text();
+  const match = html.match(/var ytInitialData = (\{.*?\});<\/script>/);
+  if (!match) return [];
+  try {
+    const data = JSON.parse(match[1]);
+    const contents = data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+    const items = [];
+    for (const sec of contents) {
+      const list = sec?.itemSectionRenderer?.contents || [];
+      for (const entry of list) {
+        const v = entry?.videoRenderer;
+        if (!v || !v.videoId) continue;
+        const title = v.title?.runs?.map(r => r.text).join('') || query;
+        const author = v.ownerText?.runs?.map(r => r.text).join('') || v.longBylineText?.runs?.map(r => r.text).join('') || 'YouTube';
+        const duration = v.lengthText?.simpleText || '-';
+        const thumbs = v.thumbnail?.thumbnails || [];
+        const thumb = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`;
+        items.push({
+          type: 'video',
+          platform: 'YouTube',
+          title,
+          author,
+          duration,
+          thumb,
+          url: `https://www.youtube.com/watch?v=${v.videoId}`
+        });
+        if (items.length >= limit) return items;
+      }
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+async function resolveSearchUrlToWatchUrl(url) {
+  if (!/youtube\.com\/results\?search_query=/i.test(url)) return url;
+  try {
+    const u = new URL(url);
+    const q = u.searchParams.get('search_query');
+    if (!q) return url;
+    const ytItems = await searchYouTubeDirectHtml(q, 1);
+    if (ytItems.length && ytItems[0].url) return ytItems[0].url;
+  } catch {}
+  return url;
+}
+
 async function searchPinterestDirect(query, targetCount = 50, page = 1) {
   const sourceUrl = `/search/pins/?q=${encodeURIComponent(query)}&rs=typed`;
   const allItems = [];
@@ -267,9 +325,29 @@ app.get('/api/search', async (req, res) => {
 
   async function searchHttpFallback() {
     if (platform === 'spotify') {
-      // Fast, reliable music search via Deezer -> iTunes -> siputzx
+      // 1. Try authentic Spotify search API first
       try {
-        const dz = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=8`, { signal: AbortSignal.timeout(6000) });
+        const spRes = await fetch(`https://api.siputzx.my.id/api/s/spotify?query=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(5000) });
+        if (spRes.ok) {
+          const spJson = await spRes.json();
+          const raw = Array.isArray(spJson?.data) ? spJson.data : (Array.isArray(spJson?.result) ? spJson.result : []);
+          if (raw.length) {
+            return raw.slice(0, 8).map(e => ({
+              type: 'audio',
+              platform: 'Spotify',
+              title: String(e.title || e.name || query),
+              author: String(e.artist || e.artists || e.author?.name || 'Spotify'),
+              duration: String(typeof e.duration === 'object' ? (e.duration?.timestamp || '-') : (e.duration || '-')),
+              thumb: e.thumbnail || e.image || e.cover || '',
+              url: e.url || e.link || e.track_url || ''
+            })).filter(x => x.url);
+          }
+        }
+      } catch {}
+
+      // 2. Fast fallback via Deezer (real album cover + artist)
+      try {
+        const dz = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=8`, { signal: AbortSignal.timeout(5000) });
         if (dz.ok) {
           const dzJson = await dz.json();
           const tracks = Array.isArray(dzJson?.data) ? dzJson.data : [];
@@ -283,6 +361,7 @@ app.get('/api/search', async (req, res) => {
                 title: String(t.title || query),
                 author: String(t.artist?.name || 'Artist'),
                 duration: durStr,
+                thumb: t.album?.cover_medium || t.album?.cover || '',
                 url: `https://www.youtube.com/results?search_query=${encodeURIComponent((t.artist?.name || '') + ' ' + (t.title || query) + ' audio')}`
               };
             });
@@ -290,8 +369,9 @@ app.get('/api/search', async (req, res) => {
         }
       } catch {}
 
+      // 3. Fallback via iTunes (real album cover + artist)
       try {
-        const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=8`, { signal: AbortSignal.timeout(6000) });
+        const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=8`, { signal: AbortSignal.timeout(5000) });
         if (it.ok) {
           const itJson = await it.json();
           const tracks = Array.isArray(itJson?.results) ? itJson.results : [];
@@ -305,21 +385,24 @@ app.get('/api/search', async (req, res) => {
                 title: String(t.trackName || query),
                 author: String(t.artistName || 'Artist'),
                 duration: durStr,
+                thumb: t.artworkUrl100 || t.artworkUrl60 || '',
                 url: `https://www.youtube.com/results?search_query=${encodeURIComponent((t.artistName || '') + ' ' + (t.trackName || query) + ' audio')}`
               };
             });
           }
         }
       } catch {}
+      return [];
     }
 
-    const ep = platform === 'spotify'
-      ? `https://api.siputzx.my.id/api/s/spotify?query=${encodeURIComponent(query)}`
-      : `https://api.siputzx.my.id/api/s/youtube?query=${encodeURIComponent(query)}`;
-    const apiRes = await fetch(ep, { signal: AbortSignal.timeout(7000) });
+    // YouTube: direct ytInitialData parsing (real thumbnails, channels, durations, watch?v= URLs)
+    const ytDirect = await searchYouTubeDirectHtml(query, 8);
+    if (ytDirect.length) return ytDirect;
+
+    const apiRes = await fetch(`https://api.siputzx.my.id/api/s/youtube?query=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(7000) });
     const json = await apiRes.json();
     const raw = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.result) ? json.result : []);
-    return raw.slice(0, 6).map(e => {
+    return raw.slice(0, 8).map(e => {
       const dur = typeof e.duration === 'object'
         ? (e.duration?.timestamp || e.duration?.text || '-')
         : (e.duration || e.timestamp || '-');
@@ -327,12 +410,13 @@ app.get('/api/search', async (req, res) => {
         ? (e.author?.name || e.author?.title || 'Creator')
         : (e.artist || e.author || e.channel || 'Creator');
       return {
-        type: platform === 'spotify' ? 'audio' : 'video',
-        platform: platform === 'spotify' ? 'Spotify' : 'YouTube',
+        type: 'video',
+        platform: 'YouTube',
         title: String(e.title || e.name || query),
         author: String(auth),
         duration: String(dur),
-        url: e.url || e.link || e.track_url || ''
+        thumb: e.thumbnail || e.image || '',
+        url: e.url || e.link || ''
       };
     }).filter(x => x.url);
   }
@@ -418,6 +502,10 @@ app.get('/api/download-image', async (req, res) => {
 
 async function resolveMediaHttpFallback(url, platform, format) {
   const isAudio = format.startsWith('mp3') || format === 'm4a' || format === 'flac';
+  url = await resolveSearchUrlToWatchUrl(url);
+  if (/youtube\.com\/watch\?v=|youtu\.be\//i.test(url) && platform === 'spotify') {
+    platform = 'youtube';
+  }
   if (platform === 'tiktok') {
     const r = await fetch(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(15000) });
     const j = await r.json();
